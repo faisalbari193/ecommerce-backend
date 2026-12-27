@@ -18,7 +18,7 @@ const sessionMiddleware = session({
   ...(store && { store }),
   cookie: {
     httpOnly: true,
-    secure: nodeEnv === "development",
+    secure: nodeEnv === "production",
     sameSite: "lax",
     maxAge: 1000 * 60 * 60 * 24 * 7,
   },

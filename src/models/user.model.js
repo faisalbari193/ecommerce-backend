@@ -16,7 +16,6 @@ const userSchema = new mongoose.Schema(
     username: {
       type: String,
       required: true,
-      unique: true,
       minlength: 3,
       maxLength: 30,
       lowercase: true,
@@ -36,7 +35,7 @@ const userSchema = new mongoose.Schema(
     },
     isActive: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     isVerified: {
       type: Boolean,
@@ -53,6 +52,11 @@ const userSchema = new mongoose.Schema(
     emailVerificationAttempts: {
       type: Number,
       default: 0,
+      select: false,
+    },
+    emailVerificationResendAllowed: {
+      type: Boolean,
+      default: false,
       select: false,
     },
   },

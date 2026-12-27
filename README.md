@@ -820,8 +820,8 @@ http://localhost:5000/api
   Method   Endpoint                  Purpose
   -------- ------------------------- ------------------------
   POST     `/auth/register`          Register user and send verification OTP
-  POST     `/auth/verify-email`      Verify email with OTP
-  POST     `/auth/resend-verification-otp`  Resend verification OTP
+  POST     `/auth/verify-otp`        Verify OTP
+  POST     `/auth/resend-verification-otp`  Resend OTP after an expired verification attempt
   POST     `/auth/login`             Login
   GET      `/auth/me`                Current user
   POST     `/auth/logout`            Destroy session
