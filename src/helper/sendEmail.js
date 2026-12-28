@@ -105,14 +105,14 @@ const sendVerificationOtp = (user, otp) =>
   sendEmail({
     to: user.email,
     subject: "Verify your email address",
-    text: `Your email verification code is ${otp}. It expires in 10 minutes.`,
+    text: `Your email verification code is ${otp}.`,
     html: createEmailTemplate({
       title: "Verify your email",
-      preheader: `Your verification code is ${otp}. It expires in 10 minutes.`,
+      preheader: `Your verification code is ${otp}.`,
       eyebrow: "Email verification",
       message: "Use the verification code below to verify your email address and complete account setup.",
       code: otp,
-      note: "This code expires in 10 minutes. For security, never share it with anyone.",
+      note: "For security, never share this code with anyone.",
     }),
   });
 

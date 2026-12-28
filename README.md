@@ -821,7 +821,7 @@ http://localhost:5000/api
   -------- ------------------------- ------------------------
   POST     `/auth/register`          Register user and send verification OTP
   POST     `/auth/verify-otp`        Verify OTP
-  POST     `/auth/resend-verification-otp`  Resend OTP after an expired verification attempt
+  POST     `/auth/resend-verification-otp`  Resend verification OTP
   POST     `/auth/login`             Login
   GET      `/auth/me`                Current user
   POST     `/auth/logout`            Destroy session
@@ -829,8 +829,8 @@ http://localhost:5000/api
   POST     `/auth/reset-password`    Reset password
 
 Email verification requests use `{ "email": "...", "otp": "550e8400-e29b-41d4-a716-446655440000" }`.
-The OTP is a UUID, expires after 10 minutes, and allows up to 5 incorrect
-attempts before a new OTP is required. Unverified accounts cannot log in.
+The OTP is a UUID and remains valid until it is used or replaced by a resent
+OTP. Unverified accounts cannot log in.
 
 ### Users
 

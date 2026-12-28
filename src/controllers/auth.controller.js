@@ -1,50 +1,11 @@
 const bcrypt = require("bcryptjs");
-const { createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
 const mongoose = require("mongoose");
+const { v4: uuidv4, validate: isUuid } = require("uuid");
 const User = require("../models/user.model");
 const asyncHandler = require("../utils/asyncHandler");
 const apiResponse = require("../utils/apiResponse");
 const { sendVerificationOtp } = require("../helper/sendEmail");
-const { nodeEnv, sessionSecret } = require("../config/env");
-
-const MAX_VERIFICATION_TOKEN_ATTEMPTS = 5;
-const VERIFICATION_TOKEN_TTL_MS = 10 * 60 * 1000;
-const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
-
-const createVerificationToken = () => {
-  const otp = randomUUID();
-  const otpHash = createHmac("sha256", sessionSecret).update(otp).digest("hex");
-
-  return {
-    otp,
-    otpHash,
-    expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
-  };
-};
-
-const isVerificationTokenValid = (otp, storedOtpHash) => {
-  if (!/^[a-f\d]{64}$/i.test(storedOtpHash)) {
-    return false;
-  }
-
-  const suppliedOtpHash = createHmac("sha256", sessionSecret)
-    .update(String(otp).toLowerCase())
-    .digest("hex");
-
-  return timingSafeEqual(
-    Buffer.from(storedOtpHash, "hex"),
-    Buffer.from(suppliedOtpHash, "hex"),
-  );
-};
-
-const sanitizeUser = (user) => ({
-  id: user._id,
-  email: user.email,
-  username: user.username,
-  role: user.role,
-  isActive: user.isActive,
-  isVerified: user.isVerified,
-});
+const { nodeEnv } = require("../config/env");
 
 // POST /api/auth/register
 exports.registerController = asyncHandler(async (req, res) => {
@@ -63,7 +24,7 @@ exports.registerController = asyncHandler(async (req, res) => {
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-  const { otp, otpHash, expiresAt } = createVerificationToken();
+  const otp = uuidv4();
 
   const user = await User.create({
     email: email.toLowerCase(),
@@ -71,14 +32,19 @@ exports.registerController = asyncHandler(async (req, res) => {
     password: hashedPassword,
     isActive: false,
     isVerified: false,
-    emailVerificationResendAllowed: false,
-    emailVerificationOtp: otpHash,
-    emailVerificationExpires: expiresAt,
+    emailVerificationOtp: otp,
   });
 
   await sendVerificationOtp(user, otp);
 
-  return apiResponse(res, 201, "Registration successful. Verify your email with the OTP we sent.", sanitizeUser(user));
+  return apiResponse(res, 201, "Registration successful. Verify your email with the OTP we sent.", {
+    id: user._id,
+    email: user.email,
+    username: user.username,
+    role: user.role,
+    isActive: user.isActive,
+    isVerified: user.isVerified,
+  });
 });
 
 // POST /api/auth/verify-otp
@@ -90,60 +56,44 @@ exports.verifyOtpController = asyncHandler(async (req, res) => {
   }
 
   const normalizedOtp = String(otp).toLowerCase();
-  if (!UUID_PATTERN.test(normalizedOtp)) {
+  if (!isUuid(normalizedOtp)) {
     return apiResponse(res, 400, "OTP must be a valid UUID");
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+emailVerificationOtp +emailVerificationExpires +emailVerificationAttempts +emailVerificationResendAllowed");
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+emailVerificationOtp");
 
   if (!user) {
     return apiResponse(res, 404, "User not found");
   }
 
   if (user.isVerified) {
-    return apiResponse(res, 200, "Email is already verified", sanitizeUser(user));
+    return apiResponse(res, 200, "Email is already verified", {
+      id: user._id,
+      email: user.email,
+      username: user.username,
+      role: user.role,
+      isActive: user.isActive,
+      isVerified: user.isVerified,
+    });
   }
 
-  if (!user.emailVerificationOtp || !user.emailVerificationExpires) {
-    user.emailVerificationOtp = undefined;
-    user.emailVerificationExpires = undefined;
-    user.emailVerificationAttempts = 0;
-    await user.save();
-    return apiResponse(res, 400, "There is no active OTP to verify.");
-  }
-
-  if (user.emailVerificationExpires.getTime() <= Date.now()) {
-    user.emailVerificationOtp = undefined;
-    user.emailVerificationExpires = undefined;
-    user.emailVerificationAttempts = 0;
-    user.emailVerificationResendAllowed = true;
-    await user.save();
-    return apiResponse(res, 400, "OTP has expired. You can now request a new verification OTP.");
-  }
-
-  if (user.emailVerificationAttempts >= MAX_VERIFICATION_TOKEN_ATTEMPTS) {
-    return apiResponse(res, 429, "Too many incorrect OTP attempts. Request a new verification OTP.");
-  }
-
-  if (!isVerificationTokenValid(normalizedOtp, user.emailVerificationOtp)) {
-    user.emailVerificationAttempts += 1;
-    await user.save();
-    return apiResponse(
-      res,
-      user.emailVerificationAttempts >= MAX_VERIFICATION_TOKEN_ATTEMPTS ? 429 : 400,
-      "Invalid OTP",
-    );
+  if (user.emailVerificationOtp !== normalizedOtp) {
+    return apiResponse(res, 400, "Invalid OTP");
   }
 
   user.isActive = true;
   user.isVerified = true;
-  user.emailVerificationResendAllowed = false;
   user.emailVerificationOtp = undefined;
-  user.emailVerificationExpires = undefined;
-  user.emailVerificationAttempts = 0;
   await user.save();
 
-  return apiResponse(res, 200, "Email verified successfully", sanitizeUser(user));
+  return apiResponse(res, 200, "Email verified successfully", {
+    id: user._id,
+    email: user.email,
+    username: user.username,
+    role: user.role,
+    isActive: user.isActive,
+    isVerified: user.isVerified,
+  });
 });
 
 // POST /api/auth/resend-verification-otp
@@ -154,9 +104,7 @@ exports.resendVerificationOtpController = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, "Email is required");
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
-    "+emailVerificationResendAllowed",
-  );
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
 
   if (!user) {
     return apiResponse(res, 200, "If the account exists and is eligible, a new OTP has been sent.");
@@ -166,33 +114,11 @@ exports.resendVerificationOtpController = asyncHandler(async (req, res) => {
     return apiResponse(res, 409, "Email is already verified.");
   }
 
-  if (!user.emailVerificationResendAllowed) {
-    return apiResponse(res, 409, "Verify with the expired OTP before requesting a new OTP.");
-  }
+  const otp = uuidv4();
+  user.emailVerificationOtp = otp;
+  await user.save();
 
-  const { otp, otpHash, expiresAt } = createVerificationToken();
-  const updatedUser = await User.findOneAndUpdate(
-    {
-      _id: user._id,
-      isVerified: false,
-      emailVerificationResendAllowed: true,
-    },
-    {
-      $set: {
-        emailVerificationOtp: otpHash,
-        emailVerificationExpires: expiresAt,
-        emailVerificationAttempts: 0,
-        emailVerificationResendAllowed: false,
-      },
-    },
-    { new: true },
-  );
-
-  if (!updatedUser) {
-    return apiResponse(res, 409, "OTP resend is no longer available.");
-  }
-
-  await sendVerificationOtp(updatedUser, otp);
+  await sendVerificationOtp(user, otp);
 
   return apiResponse(res, 200, "A new verification OTP has been sent.");
 });
@@ -242,23 +168,15 @@ exports.loginController = asyncHandler(async (req, res) => {
     });
   });
 
-  return apiResponse(res, 200, "Logged in successfully", sanitizeUser(user));
+  return apiResponse(res, 200, "Logged in successfully", {
+    id: user._id,
+    email: user.email,
+    username: user.username,
+    role: user.role,
+    isActive: user.isActive,
+    isVerified: user.isVerified,
+  });
 });
-
-// GET /api/auth/me
-// exports.meController = asyncHandler(async (req, res) => {
-//   const userId = req.session?.user?.id;
-//   if (!userId) {
-//     return apiResponse(res, 401, "Unauthorized");
-//   }
-
-//   const user = await User.findById(userId);
-//   if (!user) {
-//     return apiResponse(res, 404, "User not found");
-//   }
-
-//   return apiResponse(res, 200, "User fetched successfully", sanitizeUser(user));
-// });
 
 // POST /api/auth/logout
 exports.logoutController = asyncHandler(async (req, res) => {

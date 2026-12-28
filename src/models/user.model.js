@@ -1,7 +1,5 @@
 const mongoose = require("mongoose");
 
-const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
-
 const userSchema = new mongoose.Schema(
   {
     email: {
@@ -43,20 +41,6 @@ const userSchema = new mongoose.Schema(
     },
     emailVerificationOtp: {
       type: String,
-      select: false,
-    },
-    emailVerificationExpires: {
-      type: Date,
-      select: false,
-    },
-    emailVerificationAttempts: {
-      type: Number,
-      default: 0,
-      select: false,
-    },
-    emailVerificationResendAllowed: {
-      type: Boolean,
-      default: false,
       select: false,
     },
   },
