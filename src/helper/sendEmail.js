@@ -64,7 +64,7 @@ const createEmailTemplate = ({
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
                           <td align="center" style="padding:22px 16px; background-color:#eef2ff; border:1px solid #c7d2fe; border-radius:12px;">
-                            <div style="color:#312e81; font-size:34px; line-height:42px; font-weight:800; letter-spacing:10px; text-indent:10px;">${safeCode}</div>
+                            <div style="color:#312e81; font-family:monospace; font-size:17px; line-height:28px; font-weight:800; letter-spacing:1px; overflow-wrap:anywhere;">${safeCode}</div>
                           </td>
                         </tr>
                       </table>
@@ -110,7 +110,7 @@ const sendVerificationOtp = (user, otp) =>
       title: "Verify your email",
       preheader: `Your verification code is ${otp}. It expires in 10 minutes.`,
       eyebrow: "Email verification",
-      message: "Use the 6-digit code below to verify your email address and complete account setup.",
+      message: "Use the verification code below to verify your email address and complete account setup.",
       code: otp,
       note: "This code expires in 10 minutes. For security, never share it with anyone.",
     }),

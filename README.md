@@ -828,9 +828,9 @@ http://localhost:5000/api
   POST     `/auth/forgot-password`   Request password reset
   POST     `/auth/reset-password`    Reset password
 
-Email verification requests use `{ "email": "...", "otp": "123456" }`.
-Unverified accounts cannot log in. OTPs expire after 10 minutes and allow up
-to 5 incorrect attempts before a new OTP is required.
+Email verification requests use `{ "email": "...", "otp": "550e8400-e29b-41d4-a716-446655440000" }`.
+The OTP is a UUID, expires after 10 minutes, and allows up to 5 incorrect
+attempts before a new OTP is required. Unverified accounts cannot log in.
 
 ### Users
 

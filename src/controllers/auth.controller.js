@@ -1,13 +1,41 @@
 const bcrypt = require("bcryptjs");
+const { createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
 const mongoose = require("mongoose");
 const User = require("../models/user.model");
 const asyncHandler = require("../utils/asyncHandler");
 const apiResponse = require("../utils/apiResponse");
 const { sendVerificationOtp } = require("../helper/sendEmail");
-const { createEmailOtp, isEmailOtpValid } = require("../helper/emailOtp");
-const { nodeEnv } = require("../config/env");
+const { nodeEnv, sessionSecret } = require("../config/env");
 
-const MAX_EMAIL_OTP_ATTEMPTS = 5;
+const MAX_VERIFICATION_TOKEN_ATTEMPTS = 5;
+const VERIFICATION_TOKEN_TTL_MS = 10 * 60 * 1000;
+const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+
+const createVerificationToken = () => {
+  const otp = randomUUID();
+  const otpHash = createHmac("sha256", sessionSecret).update(otp).digest("hex");
+
+  return {
+    otp,
+    otpHash,
+    expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
+  };
+};
+
+const isVerificationTokenValid = (otp, storedOtpHash) => {
+  if (!/^[a-f\d]{64}$/i.test(storedOtpHash)) {
+    return false;
+  }
+
+  const suppliedOtpHash = createHmac("sha256", sessionSecret)
+    .update(String(otp).toLowerCase())
+    .digest("hex");
+
+  return timingSafeEqual(
+    Buffer.from(storedOtpHash, "hex"),
+    Buffer.from(suppliedOtpHash, "hex"),
+  );
+};
 
 const sanitizeUser = (user) => ({
   id: user._id,
@@ -35,7 +63,7 @@ exports.registerController = asyncHandler(async (req, res) => {
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-  const { otp, otpHash, expiresAt } = createEmailOtp();
+  const { otp, otpHash, expiresAt } = createVerificationToken();
 
   const user = await User.create({
     email: email.toLowerCase(),
@@ -61,8 +89,9 @@ exports.verifyOtpController = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, "Email and OTP are required");
   }
 
-  if (!/^\d{6}$/.test(String(otp))) {
-    return apiResponse(res, 400, "OTP must be a 6-digit code");
+  const normalizedOtp = String(otp).toLowerCase();
+  if (!UUID_PATTERN.test(normalizedOtp)) {
+    return apiResponse(res, 400, "OTP must be a valid UUID");
   }
 
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+emailVerificationOtp +emailVerificationExpires +emailVerificationAttempts +emailVerificationResendAllowed");
@@ -92,16 +121,16 @@ exports.verifyOtpController = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, "OTP has expired. You can now request a new verification OTP.");
   }
 
-  if (user.emailVerificationAttempts >= MAX_EMAIL_OTP_ATTEMPTS) {
+  if (user.emailVerificationAttempts >= MAX_VERIFICATION_TOKEN_ATTEMPTS) {
     return apiResponse(res, 429, "Too many incorrect OTP attempts. Request a new verification OTP.");
   }
 
-  if (!isEmailOtpValid(otp, user.emailVerificationOtp)) {
+  if (!isVerificationTokenValid(normalizedOtp, user.emailVerificationOtp)) {
     user.emailVerificationAttempts += 1;
     await user.save();
     return apiResponse(
       res,
-      user.emailVerificationAttempts >= MAX_EMAIL_OTP_ATTEMPTS ? 429 : 400,
+      user.emailVerificationAttempts >= MAX_VERIFICATION_TOKEN_ATTEMPTS ? 429 : 400,
       "Invalid OTP",
     );
   }
@@ -141,7 +170,7 @@ exports.resendVerificationOtpController = asyncHandler(async (req, res) => {
     return apiResponse(res, 409, "Verify with the expired OTP before requesting a new OTP.");
   }
 
-  const { otp, otpHash, expiresAt } = createEmailOtp();
+  const { otp, otpHash, expiresAt } = createVerificationToken();
   const updatedUser = await User.findOneAndUpdate(
     {
       _id: user._id,
