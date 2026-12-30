@@ -7,5 +7,4 @@ module.exports = {
   nodeEnv: process.env.NODE_ENV || "development",
   smtpUser: process.env.SMTP_USER,
   smtpPass: process.env.SMTP_PASS,
-  emailFrom: process.env.EMAIL_FROM,
 };

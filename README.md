@@ -832,6 +832,32 @@ Email verification requests use `{ "email": "...", "otp": "550e8400-e29b-41d4-a7
 The OTP is a UUID and remains valid until it is used or replaced by a resent
 OTP. Unverified accounts cannot log in.
 
+Password reset requests use `{ "email": "..." }`. The reset email contains a
+single-use OTP that expires after 15 minutes. Submit it with
+`{ "email": "...", "otp": "...", "newPassword": "..." }` to reset the password.
+
+### Categories and Subcategories
+
+All category and subcategory endpoints require an authenticated admin session.
+
+  Method   Endpoint                                  Purpose
+  -------- ----------------------------------------- ----------------------------
+  POST     `/categories`                             Create a category
+  GET      `/categories`                             List categories
+  PATCH    `/categories/:id`                         Update a category
+  DELETE   `/categories/:id`                         Delete an empty category
+  POST     `/sub-categories`                         Create a subcategory
+  GET      `/sub-categories`                         List subcategories
+  GET      `/categories/:categoryId/sub-categories`  List a category's subcategories
+  PATCH    `/sub-categories/:id`                     Update a subcategory
+  DELETE   `/sub-categories/:id`                     Delete a subcategory
+
+Create a category with `{ "name": "...", "image": "..." }`; `isActive` is
+optional and defaults to `true`. Category slugs are generated from the name.
+Create a subcategory with `{ "name": "...", "categoryId": "..." }`;
+`isActive` is optional and defaults to `true`, and its slug is generated from
+the name. A category cannot be deleted while it still has subcategories.
+
 ### Users
 
   Method   Endpoint                   Access

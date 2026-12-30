@@ -1,10 +1,9 @@
 const bcrypt = require("bcryptjs");
-const mongoose = require("mongoose");
 const { v4: uuidv4, validate: isUuid } = require("uuid");
 const User = require("../models/user.model");
 const asyncHandler = require("../utils/asyncHandler");
 const apiResponse = require("../utils/apiResponse");
-const { sendVerificationOtp } = require("../helper/sendEmail");
+const { sendVerificationOtp, sendPasswordResetOtp } = require("../helper/sendEmail");
 const { nodeEnv } = require("../config/env");
 
 // POST /api/auth/register
@@ -178,23 +177,88 @@ exports.loginController = asyncHandler(async (req, res) => {
   });
 });
 
+// GET /api/auth/me
+exports.meController = asyncHandler(async (req, res) => {
+  return apiResponse(res, 200, "Current user retrieved successfully", req.user);
+});
+
+// GET /api/auth/isAdmin
+exports.isAdminController = asyncHandler(async (req, res) => {
+  return apiResponse(res, 200, "Admin status retrieved successfully", {
+    isAdmin: req.user.role === "admin",
+  });
+});
+
 // POST /api/auth/logout
 exports.logoutController = asyncHandler(async (req, res) => {
-  const sessionId = req.sessionID;
+  await new Promise((resolve, reject) => {
+    req.session.destroy((error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
 
-  if (!sessionId) {
-    throw new Error("Session ID is unavailable");
-  }
-
-  await mongoose.connection.collection("sessions").deleteOne({ _id: sessionId });
-  req.session = null;
+      resolve();
+    });
+  });
 
   res.clearCookie("sid", {
     httpOnly: true,
-    secure: nodeEnv === "production",
+    secure: nodeEnv === "development",
     sameSite: "lax",
     path: "/",
   });
 
   return apiResponse(res, 200, "Logged out successfully");
+});
+
+// POST /api/auth/forgot-password
+exports.forgotPasswordController = asyncHandler(async (req, res) => {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+  if (!email) {
+    return apiResponse(res, 400, "Email is required");
+  }
+
+  const user = await User.findOne({ email });
+  if (user) {
+    const otp = uuidv4();
+    user.passwordResetOtp = otp;
+    user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+    await sendPasswordResetOtp(user, otp);
+  }
+
+  return apiResponse(res, 200, "If the account exists, a password reset OTP has been sent.");
+});
+
+// POST /api/auth/reset-password
+exports.resetPasswordController = asyncHandler(async (req, res) => {
+  const { otp, newPassword } = req.body;
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+  if (!email || !otp || !newPassword) {
+    return apiResponse(res, 400, "Email, OTP and new password are required");
+  }
+
+  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
+    return apiResponse(res, 400, "Password must be between 8 and 128 characters");
+  }
+
+  const user = await User.findOne({
+    email,
+    passwordResetOtp: otp,
+    passwordResetExpires: { $gt: new Date() },
+  }).select("+passwordResetOtp +passwordResetExpires");
+
+  if (!user) {
+    return apiResponse(res, 400, "Invalid or expired password reset OTP");
+  }
+
+  user.password = await bcrypt.hash(newPassword, 12);
+  user.passwordResetOtp = undefined;
+  user.passwordResetExpires = undefined;
+  await user.save();
+
+  return apiResponse(res, 200, "Password reset successfully");
 });

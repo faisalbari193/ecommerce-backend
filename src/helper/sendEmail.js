@@ -116,4 +116,19 @@ const sendVerificationOtp = (user, otp) =>
     }),
   });
 
-module.exports = { sendEmail, sendVerificationOtp };
+const sendPasswordResetOtp = (user, otp) =>
+  sendEmail({
+    to: user.email,
+    subject: "Reset your password",
+    text: `Use this OTP to reset your password: ${otp}. It expires in 15 minutes.`,
+    html: createEmailTemplate({
+      title: "Reset your password",
+      preheader: "Your password reset OTP is ready.",
+      eyebrow: "Password reset",
+      message: "Use the OTP below to reset your password.",
+      code: otp,
+      note: "This OTP expires in 15 minutes. If you did not request a password reset, you can ignore this email.",
+    }),
+  });
+
+module.exports = { sendEmail, sendVerificationOtp, sendPasswordResetOtp };
