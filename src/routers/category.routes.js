@@ -1,36 +1,34 @@
 const express = require("express");
-const {
-  createCategoryController,
-  getCategoriesController,
-  updateCategoryController,
-  deleteCategoryController,
-} = require("../controllers/category.controller");
-const {
-  createSubCategoryController,
-  getSubCategoriesController,
-  updateSubCategoryController,
-  deleteSubCategoryController,
-} = require("../controllers/sub-category.controller");
-const { isAuthenticated } = require("../middlewares/auth.middleware");
-const { isAdmin } = require("../middlewares/role.middleware");
-
 const router = express.Router();
 
-router.use(isAuthenticated, isAdmin);
+const {
+  createCategoryController,
+  getAllCategoriesController,
+  getSingleCategoryController,
+  updateCategoryController,
+  deleteCategoryController,
+  toggleCategoryStatusController,
+} = require("../controllers/category.controller");
 
-router.route("/categories")
-  .post(createCategoryController)
-  .get(getCategoriesController);
-router.route("/categories/:id")
-  .patch(updateCategoryController)
-  .delete(deleteCategoryController);
+const isAuthenticated = require("../middlewares/isAuthenticated");
+const isAdmin = require("../middlewares/admin.middleware");
 
-router.route("/sub-categories")
-  .post(createSubCategoryController)
-  .get(getSubCategoriesController);
-router.get("/categories/:categoryId/sub-categories", getSubCategoriesController);
-router.route("/sub-categories/:id")
-  .patch(updateSubCategoryController)
-  .delete(deleteSubCategoryController);
+// Public routes
+router.get("/", getAllCategoriesController);
+router.get("/:slug", getSingleCategoryController);
+
+// Admin protected routes
+router.post("/", isAuthenticated, isAdmin, createCategoryController);
+
+router.put("/:id", isAuthenticated, isAdmin, updateCategoryController);
+
+router.delete("/:id", isAuthenticated, isAdmin, deleteCategoryController);
+
+router.patch(
+  "/:id/status",
+  isAuthenticated,
+  isAdmin,
+  toggleCategoryStatusController,
+);
 
 module.exports = router;

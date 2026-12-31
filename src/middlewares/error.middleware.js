@@ -1,21 +1,28 @@
-const apiResponse = require("../utils/apiResponse");
+const ApiError = require("../utils/ApiError");
 
-const errorMiddleware = (err, req, res, next) => {
-  if (err.code === 11000) {
-    return apiResponse(res, 409, "A record with this value already exists");
+const errorMiddleware = (error, req, res, next) => {
+  let statusCode = error.statusCode || 500;
+  let message = error.message || "Internal Server Error";
+
+  if (error.name === "CastError") {
+    statusCode = 400;
+    message = "Invalid resource ID";
   }
 
-  if (err.name === "CastError") {
-    return apiResponse(res, 400, "Invalid value");
+  if (error.code === 11000) {
+    statusCode = 409;
+    message = "A record with that value already exists";
   }
 
-  if (err.name === "ValidationError") {
-    return apiResponse(res, 400, "Invalid input");
+  if (error instanceof ApiError && error.errors.length) {
+    message = error.errors.join(", ");
   }
 
-  const statusCode = err.statusCode || 500;
-  const message = err.message || "Internal server error";
-  return apiResponse(res, statusCode, message);
+  res.status(statusCode).json({
+    success: false,
+    statusCode,
+    message,
+  });
 };
 
 module.exports = errorMiddleware;

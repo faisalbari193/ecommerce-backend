@@ -2,60 +2,46 @@ const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
       trim: true,
-      maxLength: 254,
-      match: [/^\S+@\S+\.\S+$/, "Please provide a valid email address"],
-    },
-    username: {
-      type: String,
-      required: true,
-      minlength: 3,
-      maxLength: 30,
-      lowercase: true,
-      trim: true,
     },
     password: {
       type: String,
       required: true,
-      minlength: 8,
-      maxLength: 128,
       select: false,
     },
-    role: {
+    otp: {
       type: String,
-      enum: ["user", "admin", "merchant"],
-      default: "user",
+      default: null,
     },
-    isActive: {
-      type: Boolean,
-      default: false,
+    otpExpiry: {
+      type: Date,
+      default: null,
     },
     isVerified: {
       type: Boolean,
       default: false,
     },
-    emailVerificationOtp: {
-      type: String,
-      select: false,
+    isActive: {
+      type: Boolean,
+      default: true,
     },
-    passwordResetOtp: {
+    role: {
       type: String,
-      select: false,
-    },
-    passwordResetExpires: {
-      type: Date,
-      select: false,
+      enum: ["user", "admin", "seller"],
+      default: "user",
     },
   },
-  {
-    timestamps: true,
-    versionKey: false,
-  },
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("User", userSchema);
