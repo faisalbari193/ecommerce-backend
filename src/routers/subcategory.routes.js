@@ -9,9 +9,9 @@ const {
   updateSubcategoryController,
   deleteSubcategoryController,
   toggleSubcategoryStatusController,
-} = require("../controllers/subcategory.controller");
+} = require("../controllers/sub-category.controller");
 
-const isAuthenticated = require("../middlewares/isAuthenticated");
+const isAuthenticated = require("../middlewares/isAuthenticate.middleware");
 const isAdmin = require("../middlewares/admin.middleware");
 
 // Public routes

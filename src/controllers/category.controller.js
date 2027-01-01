@@ -1,8 +1,8 @@
 const slugify = require("slugify");
 const Category = require("../models/category.model");
-const Subcategory = require("../models/subcategory.model");
+const Subcategory = require("../models/sub-category.model");
 
-const apiResponse = require("../utils/ApiResponse");
+const apiResponse = require("../utils/apiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 
 // CREATE CATEGORY

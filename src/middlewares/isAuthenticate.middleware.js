@@ -1,5 +1,5 @@
 const User = require("../models/user.model");
-const apiResponse = require("../utils/ApiResponse");
+const apiResponse = require("../utils/apiResponse");
 
 const isAuthenticated = async (req, res, next) => {
   try {

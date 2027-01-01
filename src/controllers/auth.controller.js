@@ -1,8 +1,11 @@
 const User = require("../models/user.model");
-const apiResponse = require("../utils/ApiResponse");
+const apiResponse = require("../utils/apiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { hashPassword, comparePassword } = require("../utils/passwordHelper");
-const { sendEmail } = require("../config/mail");
+const {
+  sendVerificationOtp,
+  sendPasswordResetOtp,
+} = require("../helper/sendEmail");
 
 const createOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 
@@ -33,7 +36,7 @@ exports.signUpController = asyncHandler(async (req, res) => {
   });
 
   try {
-    await sendEmail(normalizedEmail, otp, name, "sign-up otp");
+    await sendVerificationOtp(user, otp);
   } catch (error) {
     await User.findByIdAndDelete(user._id);
     throw error;
@@ -117,7 +120,7 @@ exports.resendOtpController = asyncHandler(async (req, res) => {
 
   await user.save();
 
-  await sendEmail(normalizedEmail, otp, user.name, "sign-up otp");
+  await sendVerificationOtp(user, otp);
 
   return apiResponse(res, 200, "A new OTP has been sent successfully");
 });
@@ -180,7 +183,7 @@ exports.forgotPasswordController = asyncHandler(async (req, res) => {
   user.otp = otp;
   user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
   await user.save();
-  await sendEmail(normalizedEmail, otp, user.name, "password reset");
+  await sendPasswordResetOtp(user, otp);
 
   return apiResponse(res, 200, "Password reset OTP has been sent");
 });

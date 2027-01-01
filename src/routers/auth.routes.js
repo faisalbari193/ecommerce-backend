@@ -12,7 +12,7 @@ const {
   getMeController,
 } = require("../controllers/auth.controller");
 
-const isAuthenticated = require("../middlewares/isAuthenticated");
+const isAuthenticated = require("../middlewares/isAuthenticate.middleware");
 const isAdmin = require("../middlewares/admin.middleware");
 
 // Public routes
